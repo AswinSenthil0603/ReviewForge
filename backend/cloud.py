@@ -2,6 +2,7 @@
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import uvicorn
 
@@ -14,9 +15,9 @@ class CloudServer(uvicorn.Server):
 
 
 if __name__ == "__main__":
-    server = CloudServer(uvicorn.Config("app:app", host="0.0.0.0",
+    server = CloudServer(uvicorn.Config("app:app", host=os.getenv("REVIEWFORGE_HOST", "127.0.0.1"),
                                        port=int(os.getenv("PORT", "8000")), access_log=False))
-    process = subprocess.Popen([sys.executable, "worker.py"])
+    process = subprocess.Popen([sys.executable, str(Path(__file__).with_name("worker.py"))])
     server.worker = process
     try:
         server.run()
