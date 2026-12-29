@@ -80,6 +80,11 @@ def test_idempotent_publish(monkeypatch):
 
 def test_single_repository_scope(monkeypatch):
     monkeypatch.setenv("REVIEWFORGE_REPOSITORY", "me/ReviewForge")
+    monkeypatch.setenv("GITHUB_OWNER_ID", "5")
+    installation = {"account": {"id": 5}, "repository_selection": "all"}
+    assert not gh._owned(installation)
+    installation["repository_selection"] = "selected"
+    assert gh._owned(installation)
     assert gh._selected("me/reviewforge")
     with pytest.raises(PermissionError):
         gh._access(REPO, write=True)

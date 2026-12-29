@@ -2,10 +2,10 @@
 
 ## Executed locally
 
-- 21 tests passed in 47.84 seconds using Python 3.13 and temporary PostgreSQL on Windows. The final run confirmed clean database shutdown. One Starlette TestClient deprecation warning appeared.
+- 22 tests passed in 60.68 seconds using Python 3.13 and temporary PostgreSQL on Windows. The final run confirmed clean database shutdown. One Starlette TestClient deprecation warning appeared.
 - The suite covers sessions, OAuth state, request forgery, repository access, consent revocation, provider fallback, manual requests, webhook deduplication, stale revisions, worker recovery, inline anchoring, scanner behavior and a repeated synchronization of ten PRs across five repositories.
 - GitHub, AI and Semgrep calls were simulated. The Next.js production build and TypeScript checks succeeded. The Edge smoke test passed with simulated API responses. It checks sign-in rendering, review details, diff, chat, consent controls, analytics, architecture links, mobile width and dark theme. Run node smoke.mjs in frontend after the build with Edge installed.
-- Pending checks include live installation and posting, real model precision and recall, the local model benchmark, container and cloud startup, Semgrep execution, backup restoration, accessibility and sustained performance. The owner approved setup for ReviewForge only. Model access is disabled.
+- Pending checks include live posting, real model precision and recall, the local model benchmark, container and cloud startup, Semgrep execution, backup restoration, accessibility and sustained performance. Subsequent live checks verified the selected private repository, read-only contents and metadata, PR write permissions and listing of zero open PRs. The local dashboard returned 200, unauthenticated profile returned 401 and GitHub sign-in redirected. Five GitHub tests passed again after hardening the installation scope. Model access is disabled. OAuth completion and posting remain pending.
 
 ## Release criteria
 

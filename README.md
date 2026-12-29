@@ -46,3 +46,4 @@ Service sleep can delay jobs. Startup synchronizes currently open PRs. Intermedi
 - The database stores review excerpts, suggestions, chat and metrics until removed. Protect the host and backups. Session access is owner-only. Refresh repository permissions after GitHub installation changes.
 
 See [project status](docs/PROJECT_STATUS.md) and [verification results](docs/TEST_REPORT.md).
+For a single-repository deployment, set REVIEWFORGE_REPOSITORY to the full owner/repository name. Select that repository alone during installation. The adapter refuses an installation with all-repository access when this setting is present.

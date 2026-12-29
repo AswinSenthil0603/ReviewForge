@@ -1,6 +1,6 @@
 # Security design review
 
-Implementation review — automated checks cover signed requests, session and access controls, consent, output anchoring and stale reviews. The table below lists target controls. Host encryption, real account permissions, scanner isolation and independent release audit remain unverified. Review excerpts and chat persist in PostgreSQL. Automated expiry and separate audit records remain pending.
+Implementation review — automated checks cover signed requests, session and access controls, consent, output anchoring and stale reviews. The table below lists target controls. Host encryption, scanner isolation and independent release audit remain unverified. Review excerpts and chat persist in PostgreSQL. Automated expiry and separate audit records remain pending.
 
 | Risk | Required control |
 | --- | --- |
@@ -13,6 +13,6 @@ Implementation review — automated checks cover signed requests, session and ac
 | Data retention | Protect sensitive results and backups with encryption, minimize logs, purge temporary files and record consent changes without code |
 | Cost escalation | Disable paid routes, cap per-job context and retries, queue when free eligibility cannot be established |
 
-Before live use obtain approval for sensitive permissions, private provider access and public deployment. Paid services require a scope change and explicit approval. Keep the project private until testing and separate publication approval.
+The GitHub App was restricted to the single approved repository and verified by the installation API. The local provider consent map was empty. Obtain approval for sensitive permissions, private provider access and public deployment. Paid services require a scope change and explicit approval. Keep the project private until testing and separate publication approval.
 
 [GitHub permissions](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/choosing-permissions-for-a-github-app) · [Webhook validation](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries) · [Installation authentication](https://docs.github.com/en/apps/creating-github-apps/authenticating-as-a-github-app/authenticating-as-a-github-app-installation)

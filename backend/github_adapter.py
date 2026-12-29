@@ -87,8 +87,11 @@ def _allowed_ids():
 
 
 def _owned(record):
-    return (record["account"]["id"] == int(_env("GITHUB_OWNER_ID"))
-            and not record.get("suspended_at"))
+    if record["account"]["id"] != int(_env("GITHUB_OWNER_ID")) or record.get("suspended_at"):
+        return False
+    if os.getenv("REVIEWFORGE_REPOSITORY") and record.get("repository_selection") != "selected":
+        return False
+    return True
 
 
 def _selected(name):
@@ -129,7 +132,10 @@ def list_repos() -> list[dict]:
     repos = []
     for installation in sorted(selected):
         token = _token(installation)
-        for repo in _pages("/installation/repositories", token, "repositories"):
+        visible = list(_pages("/installation/repositories", token, "repositories"))
+        if os.getenv("REVIEWFORGE_REPOSITORY") and len(visible) != 1:
+            raise PermissionError("Select only the configured repository in GitHub App settings")
+        for repo in visible:
             if repo["owner"]["id"] == int(_env("GITHUB_OWNER_ID")) and _selected(repo["full_name"]):
                 repos.append({"id": repo["id"], "full_name": repo["full_name"],
                               "installation_id": installation, "private": repo["private"]})
