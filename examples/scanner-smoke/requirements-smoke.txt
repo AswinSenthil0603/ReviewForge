@@ -1,0 +1,2 @@
+# Scanner fixture only. Do not install.
+requests==2.31.0
