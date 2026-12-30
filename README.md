@@ -1,6 +1,17 @@
+[![ReviewForge — Catch bugs before you merge. Self-hosted AI reviews for GitHub pull requests.](docs/reviewforge-banner.png)](docs/INSTALL.md)
+
 # ReviewForge
 
-A personal GitHub pull request reviewer. The FastAPI service manages owner sign-in, repository preferences and durable PostgreSQL jobs. A Python worker retrieves the pinned revision, examines changed files and inferred imports, calls an approved model and posts a GitHub comment review. The Next.js dashboard shows progress, history, suggestions, file relationships, metrics and review chat.
+**A customer gets $20 off a $100 order. Why does the checkout say $120?** In a test pull request, ReviewForge spotted the wrong operator and suggested a one-line fix directly on GitHub.
+
+```diff
+-    return price + discount
++    return price - discount
+```
+
+[See the bot’s comment](https://github.com/AswinSenthil0603/ReviewForge/pull/4#discussion_r5096961084) · [Install ReviewForge](docs/INSTALL.md) · [Try your first review](docs/FIRST_REVIEW.md)
+
+ReviewForge checks pull requests automatically, explains findings on the lines you changed, and lets you decide which fixes to apply. Run it on your own computer, choose your AI provider, and add Semgrep and offline dependency checks for extra coverage.
 
 New installations start with external models disabled. Configure credentials locally using [the environment template](.env.example). Private repositories require separate consent for each provider.
 
