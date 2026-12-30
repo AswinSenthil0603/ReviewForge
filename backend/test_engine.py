@@ -64,3 +64,27 @@ def test_review_anchors_and_context(monkeypatch, repo):
     assert "hidden" not in result["diff"]
     assert "suggestion\nx = 3" in result["comments"][0]["body"]
     assert "assert x == 3" in result["body"]
+
+
+@pytest.mark.parametrize("indent,proposed", [
+    ("    ", ""), ("        ", "    "), ("\t", "    "), ("    ", "    "), ("", "    "),
+])
+def test_suggestion_keeps_diff_indent(monkeypatch, repo, indent, proposed):
+    patch = "@@ -1 +1 @@\n-old\n+new\n@@ -9 +9 @@\n-old\n+" + indent + "price = a + b"
+    finding = {"path": "price.py", "line": 9, "severity": "high", "category": "bug",
+               "explanation": "Subtract the discount", "replacement": proposed + "price = a - b"}
+    monkeypatch.setattr(engine, "_ask", lambda *args: ("test", {"summary": "Fix", "findings": [finding]}))
+    monkeypatch.setattr(engine.scanners, "scan", lambda sources: ([], [], {}))
+    result = engine.analyze(repo, [{"filename": "price.py", "patch": patch}],
+                            [{"path": "price.py", "type": "blob"}], lambda path: "", lambda: repo)
+    expected = indent + "price = a - b"
+    assert result["findings"][0]["replacement"] == expected
+    assert result["comments"][0]["body"].endswith("```suggestion\n" + expected + "\n```")
+
+
+@pytest.mark.parametrize("unsafe", ["  ", "a\nb", "a\rb", "```", "x" * 500])
+def test_invalid_suggestions_remain_blocked(unsafe):
+    item = {"path": "x.py", "line": 1, "severity": "medium",
+            "explanation": "Fix calculation", "replacement": unsafe}
+    finding, = engine._validate([item], {"x.py": {1: "    "}}, {}, model=True)
+    assert "replacement" not in finding

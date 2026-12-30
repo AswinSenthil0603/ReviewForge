@@ -39,3 +39,9 @@ The scheduled worker picked up commit c7eb74b9d42e50eed1b43d51e8f40cfcff9ccf7f o
 | Offline PyPI | Three advisory IDs for requests 2.31.0 at requirements-smoke.txt line 2 | [Comment](https://github.com/AswinSenthil0603/ReviewForge/pull/2#discussion_r5096394617) |
 
 The local Semgrep run flagged Python and JavaScript debugger statements and left a clean Python example unflagged. The GitHub archive transfer stopped in the unreviewed section. All 38,917 reviewed JSON entries preceding it passed length and CRC checks. The resulting index contained 14,802 distinct reviewed PyPI/npm advisories. The newest modification in the reviewed archive was 2026-12-29. Refresh the snapshot per README. The fixtures were inspected as text and remain on the unmerged test branch. The AI interpretation of fixture intent was imprecise. This test evaluates scanner attribution and delivery.
+
+## Python suggestion indentation verification
+
+[PR #4](https://github.com/AswinSenthil0603/ReviewForge/pull/4) repeated the discount bug from PR #3. On startup, the installed worker automatically submitted a Gemini review on its first attempt. The [inline suggestion](https://github.com/AswinSenthil0603/ReviewForge/pull/4#discussion_r5096961084) on line 6 retained four spaces before the return statement. Applying the exact GitHub suggestion to a temporary copy passed three checks for partial, zero and full discounts. The test PR remains unmerged.
+
+All 37 backend tests passed in 47.96 seconds with one existing Starlette deprecation warning. Regression cases include nested indentation, tabs, top-level lines, leading whitespace from the model and rejection of invalid replacements.

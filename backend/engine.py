@@ -92,7 +92,8 @@ def _safe(path):
             and all(part not in ("", ".", "..", ".git") for part in path.split("/")))
 
 
-def _added(patch):
+def _added_indents(patch):
+    """Map each added line to its exact indentation, even outside sampled source files."""
     number = None
     for line in patch.split("\n"):
         match = HUNK.match(line)
@@ -100,7 +101,7 @@ def _added(patch):
             number = int(match[1])
         elif number is not None and line.startswith((" ", "+")):
             if line.startswith("+"):
-                yield number
+                yield number, re.match(r"[ \t]*", line[1:])[0]
             number += 1
 
 
@@ -123,7 +124,7 @@ def _context(files, tree, fetch_path):
             patch = patch[:remaining].rpartition("\n")[0]
             notes.append("Diff truncated to the review budget.")
         if patch:
-            anchors[path] = set(_added(patch))
+            anchors[path] = dict(_added_indents(patch))
             patches[path] = scanners.redact(patch)
             remaining -= len(patch)
     if len(patches) < len(files):
@@ -165,6 +166,19 @@ def _plain(value, limit=1000):
     return cleaned.replace("@", "＠").replace("<", "‹").replace("[", "［").replace("`", "ˋ")
 
 
+def _replacement(value, path, indent):
+    """GitHub replaces the whole line, including its leading whitespace."""
+    if not isinstance(value, str) or len(value) > 500:
+        return None
+    if path.lower().endswith((".py", ".pyi", ".pyw")):
+        value = indent + value.lstrip(" \t")
+    if not value.strip() or len(value) > 500 or not value.lstrip(" \t").isprintable():
+        return None
+    if "```" in value or scanners.redact(value) != value:
+        return None
+    return value
+
+
 def _validate(items, anchors, sources, *, model):
     for item in items:
         if not isinstance(item, dict):
@@ -185,10 +199,8 @@ def _validate(items, anchors, sources, *, model):
         finding = {"path": path, "line": line, "severity": severity,
                    "category": _plain(item.get("category"), 80) or "review",
                    "explanation": explanation}
-        replacement = item.get("replacement")
-        if (isinstance(replacement, str) and 0 < len(replacement) <= 500
-                and replacement.isprintable() and "```" not in replacement
-                and scanners.redact(replacement) == replacement):
+        replacement = _replacement(item.get("replacement"), path, anchors.get(path, {}).get(line, ""))
+        if replacement:
             finding["replacement"] = replacement
         yield finding
 

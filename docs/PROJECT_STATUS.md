@@ -22,3 +22,4 @@ The worker detected the open test PR through scheduled polling and completed the
 ## Scanner milestone
 
 Semgrep and local dependency matching are enabled on the Windows worker. PR #2 received all three expected inline comments automatically. The seven trusted rules cover Python, JavaScript and TypeScript. The offline snapshot covers exact PyPI and npm pins in sampled manifests. Snapshot refresh is manual. See TEST_REPORT.md for direct evidence.
+The installed Python suggestion formatter now preserves indentation from the PR diff. Automatic review on PR #4 and all 37 backend tests passed.
