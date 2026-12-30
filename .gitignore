@@ -12,3 +12,7 @@ out/
 *.tsbuildinfo
 *.log
 *.dump
+*.sqlite
+*.sqlite-*
+*.db
+advisories.zip

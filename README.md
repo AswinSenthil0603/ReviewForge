@@ -2,7 +2,23 @@
 
 A personal GitHub pull request reviewer. The FastAPI service manages owner sign-in, repository preferences and durable PostgreSQL jobs. A Python worker retrieves the pinned revision, examines changed files and inferred imports, calls an approved model and posts a GitHub comment review. The Next.js dashboard shows progress, history, suggestions, file relationships, metrics and review chat.
 
-**Initial state** — disconnected. The repository contains no installation credentials. No model is enabled by default.
+New installations start with external models disabled. Configure credentials locally using [the environment template](.env.example). Private repositories require separate consent for each provider.
+
+## Repository guide
+
+| Path | Contents |
+| --- | --- |
+| [backend/](backend/) | FastAPI, GitHub integration, review worker, AI routing, Semgrep rules and offline advisory index builder |
+| [backend/migrations/](backend/migrations/) | PostgreSQL schema and migration scripts |
+| [frontend/](frontend/) | Next.js dashboard and browser smoke test |
+| [docs/](docs/) | [Architecture](docs/ARCHITECTURE.md), [API](docs/API_SPECIFICATION.md), [security review](docs/SECURITY_REVIEW.md) and [test report](docs/TEST_REPORT.md) |
+| [compose.yaml](compose.yaml) | Local PostgreSQL, API and worker services |
+
+## Verification
+
+The Windows test run passed 27 backend tests. Live pull requests verified [automatic suggestions on an arithmetic error](https://github.com/AswinSenthil0603/ReviewForge/pull/1#pullrequestreview-6548493801) and [Semgrep and offline dependency comments](https://github.com/AswinSenthil0603/ReviewForge/pull/2#pullrequestreview-6558128724).
+
+To repeat the checks after native setup, set `TEST_DATABASE_URL` to a disposable PostgreSQL database and run `.venv/Scripts/python.exe -m pytest backend -q` from the repository root. For the dashboard smoke test, run `node smoke.mjs` from the [frontend directory](frontend/) after building the dashboard. The browser test uses Edge and simulated API responses.
 
 ## Local setup
 
