@@ -4,6 +4,15 @@ A personal GitHub pull request reviewer. The FastAPI service manages owner sign-
 
 New installations start with external models disabled. Configure credentials locally using [the environment template](.env.example). Private repositories require separate consent for each provider.
 
+## Start here
+
+ReviewForge is self-hosted. You run your own copy and sign in with your personal GitHub account.
+
+1. **[Install ReviewForge](docs/INSTALL.md)** — Choose Docker Compose or native Windows, register your GitHub App, configure a model and open the local dashboard.
+2. **[Run your first automatic review](docs/FIRST_REVIEW.md)** — Create a practice PR, track it in the dashboard, inspect the suggested fix on GitHub and switch to your own project.
+
+[Troubleshooting](docs/FIRST_REVIEW.md#troubleshooting) · [Optional scanners](#automatic-static-checks) · [Example inline review](https://github.com/AswinSenthil0603/ReviewForge/pull/4#discussion_r5096961084)
+
 ## Repository guide
 
 | Path | Contents |
@@ -16,7 +25,7 @@ New installations start with external models disabled. Configure credentials loc
 
 ## Verification
 
-The Windows test run passed 27 backend tests. Live pull requests verified [automatic suggestions on an arithmetic error](https://github.com/AswinSenthil0603/ReviewForge/pull/1#pullrequestreview-6548493801) and [Semgrep and offline dependency comments](https://github.com/AswinSenthil0603/ReviewForge/pull/2#pullrequestreview-6558128724).
+The Windows test run passed 37 backend tests. Live pull requests verified [automatic suggestions on an arithmetic error](https://github.com/AswinSenthil0603/ReviewForge/pull/1#pullrequestreview-6548493801) and [Semgrep and offline dependency comments](https://github.com/AswinSenthil0603/ReviewForge/pull/2#pullrequestreview-6558128724).
 
 To repeat the checks after native setup, set `TEST_DATABASE_URL` to a disposable PostgreSQL database and run `.venv/Scripts/python.exe -m pytest backend -q` from the repository root. For the dashboard smoke test, run `node smoke.mjs` from the [frontend directory](frontend/) after building the dashboard. The browser test uses Edge and simulated API responses.
 
