@@ -42,8 +42,36 @@ Service sleep can delay jobs. Startup synchronizes currently open PRs. Intermedi
 
 - Language coverage depends on the configured model. Context uses the commit tree, up to 20 patches within 20,000 characters, up to 12 changed sources and related imports within 16 total files. Files over 100 KB are excluded. The graph shows the sampled relationships. The dashboard displays the latest 50 reviews.
 - Review comments use added lines only, capped at 20. Suggestions require a human click. Generated tests are text for review. Quality scores start at 100 and deduct 25, 15, 6 or 2 points per critical, high, medium or low finding. They describe sampled files and depend on model behavior.
-- Secret redaction, branch complexity and duplicate detection are heuristic. For exact dependency matches provide a local JSON array via REVIEWFORGE_ADVISORIES as described in [scanners.py](backend/scanners.py). For optional Semgrep run a native worker with Docker, a preloaded digest-pinned REVIEWFORGE_SEMGREP_IMAGE and trusted local REVIEWFORGE_SEMGREP_RULES file. Scans report omissions.
+- Secret redaction, branch complexity and duplicate detection are heuristic. The checks below run on sampled source files. Review coverage reports the Semgrep file count, advisory snapshot and scanner failures.
 - The database stores review excerpts, suggestions, chat and metrics until removed. Protect the host and backups. Session access is owner-only. Refresh repository permissions after GitHub installation changes.
 
 See [project status](docs/PROJECT_STATUS.md) and [verification results](docs/TEST_REPORT.md).
 For a single-repository deployment, set REVIEWFORGE_REPOSITORY to the full owner/repository name. Select that repository alone during installation. The adapter refuses an installation with all-repository access when this setting is present.
+
+## Automatic static checks
+
+Each review runs both scanners locally before requesting model feedback. Findings on added lines appear as inline review comments. The worker still needs an eligible model to publish the combined review.
+
+### Semgrep
+
+Use a dedicated environment for the native worker. The Windows setup uses Semgrep 1.190.0. Run from the project directory in PowerShell.
+
+```powershell
+python -m venv ../semgrep-env
+../semgrep-env/Scripts/python.exe -m pip install semgrep==1.190.0
+Copy-Item backend/rules.yml ../reviewforge-rules.yml
+```
+
+Set REVIEWFORGE_SEMGREP_BIN to the absolute path of semgrep.exe inside Scripts and REVIEWFORGE_SEMGREP_RULES to the absolute path of the reviewed rules copy. The seven rules cover Python, JavaScript and TypeScript. Keep configuration outside PR checkouts. The native process runs as the local user with a reduced environment, temporary files, metrics disabled and a timeout. It has no OS-level network sandbox. For container isolation omit REVIEWFORGE_SEMGREP_BIN and set REVIEWFORGE_SEMGREP_IMAGE to a preloaded digest-pinned Docker image on a worker with Docker access.
+
+### Offline advisory snapshot
+
+Download the [GitHub Advisory Database](https://github.com/github/advisory-database) source archive and build a local SQLite index. The index adapts GitHub-reviewed PyPI and npm records under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It excludes withdrawn entries. Repeat the commands to refresh the snapshot. The builder replaces the previous index only after a successful import.
+
+```powershell
+curl.exe --fail --location --retry 3 -o ../advisories.zip https://codeload.github.com/github/advisory-database/zip/refs/heads/main
+if ($LASTEXITCODE) { throw 'Download failed' }
+.venv/Scripts/python.exe backend/advisories.py ../advisories.zip ../advisories.sqlite
+```
+
+Set REVIEWFORGE_ADVISORIES to the absolute SQLite path and restart the worker after changing settings. Existing exact-match JSON lists remain supported. Checks compare direct pins in requirements*.txt and package.json against affected versions and ranges offline. Unpinned ranges, lockfiles and transitive resolution are outside this check. A match reflects the installed snapshot. New advisories require a refresh.

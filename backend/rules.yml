@@ -1,0 +1,63 @@
+rules:
+  - id: python-debug-breakpoint
+    languages: [python]
+    severity: WARNING
+    message: Remove the interactive breakpoint before merging.
+    pattern: breakpoint()
+
+  - id: javascript-debugger
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Remove the debugger statement before merging.
+    pattern: debugger;
+
+  - id: python-assert-tuple
+    languages: [python]
+    severity: ERROR
+    message: A two-item tuple is always truthy. Put the failure message outside the parentheses.
+    pattern: assert ($CHECK, $MESSAGE)
+
+  - id: python-missing-raise
+    languages: [python]
+    severity: ERROR
+    message: This branch constructs and discards an exception. Check whether it should raise it.
+    pattern-either:
+      - pattern: |
+          if $COND:
+              ValueError(...)
+      - pattern: |
+          if $COND:
+              TypeError(...)
+      - pattern: |
+          if $COND:
+              RuntimeError(...)
+
+  - id: javascript-invalid-typeof
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: typeof never returns this string. Use Array.isArray for arrays or compare directly with null.
+    pattern-either:
+      - pattern: typeof $VALUE === "array"
+      - pattern: typeof $VALUE === "null"
+      - pattern: typeof $VALUE !== "array"
+      - pattern: typeof $VALUE !== "null"
+
+  - id: javascript-nan-comparison
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Equality cannot identify NaN. Use Number.isNaN on the value.
+    pattern-either:
+      - pattern: $VALUE === NaN
+      - pattern: $VALUE !== NaN
+      - pattern: $VALUE === Number.NaN
+      - pattern: $VALUE !== Number.NaN
+
+  - id: python-requests-tls-verification-disabled
+    languages: [python]
+    severity: WARNING
+    message: Enable certificate verification or configure a trusted CA bundle.
+    patterns:
+      - pattern: requests.$METHOD(..., verify=False, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: '^(get|post|put|patch|delete|head|options|request)$'

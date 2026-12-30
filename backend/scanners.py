@@ -1,6 +1,6 @@
 """Local review checks, without executing repository code.
 
-Set REVIEWFORGE_ADVISORIES to an owner-maintained JSON file containing
+Set REVIEWFORGE_ADVISORIES to an offline SQLite index or a JSON file containing
 [{"ecosystem":"npm","name":"example","version":"1.0.0","id":"LOCAL-1"}].
 For Semgrep, set REVIEWFORGE_SEMGREP_IMAGE to a local digest-pinned image
 and REVIEWFORGE_SEMGREP_RULES to a trusted local YAML file outside the repo.
@@ -9,9 +9,12 @@ import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import subprocess
 import tempfile
 import uuid
+
+import advisories
 
 
 _SECRET = re.compile(
@@ -60,20 +63,27 @@ def _advisories(notes):
     location = os.getenv("REVIEWFORGE_ADVISORIES")
     if location:
         try:
+            if Path(location).suffix.lower() in {".sqlite", ".db"}:
+                notes.append(advisories.describe(location))
+                return lambda ecosystem, name, version: advisories.lookup(location, ecosystem, name, version)
             entries = json.loads(Path(location).read_text(encoding="utf-8"))
-            return {_key(item["ecosystem"], item["name"], item["version"]): item["id"]
-                    for item in entries}
-        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            index = {}
+            for item in entries:
+                key = _key(item["ecosystem"], item["name"], item["version"])
+                index.setdefault(key, []).append(item["id"])
+            return lambda ecosystem, name, version: index.get(_key(ecosystem, name, version), [])
+        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, AttributeError):
             notes.append("Invalid offline advisory file.")
     notes.append("Offline advisory matching unavailable.")
-    return {}
+    return None
 
 
 def _semgrep(sources, findings, notes):
     image = os.getenv("REVIEWFORGE_SEMGREP_IMAGE", "")
+    executable = os.getenv("REVIEWFORGE_SEMGREP_BIN", "")
     rules = os.getenv("REVIEWFORGE_SEMGREP_RULES")
-    if not rules or not re.fullmatch(r"[\w./:-]+@sha256:[a-f0-9]{64}", image):
-        notes.append("Semgrep skipped. Configure a pinned image and trusted local rules.")
+    if not rules or not (executable or re.fullmatch(r"[\w./:-]+@sha256:[a-f0-9]{64}", image)):
+        notes.append("Semgrep skipped. Configure a scanner and trusted local rules.")
         return
     name = "reviewforge-" + uuid.uuid4().hex
     try:
@@ -100,28 +110,53 @@ def _semgrep(sources, findings, notes):
                 "--entrypoint", "semgrep", image, "scan", "--json", "--metrics=off",
                 "--disable-version-check", "--jobs=1", "--timeout=5", "--config=rules.yml", "src",
             ]
-            try:
-                result = subprocess.run(command, timeout=60, capture_output=True, check=True)
-            except subprocess.TimeoutExpired:
-                subprocess.run(["docker", "rm", "-f", name], timeout=10, capture_output=True)
-                raise
+            if executable:
+                result = _native_semgrep(executable, root)
+            else:
+                result = _docker_semgrep(command, name)
             report = json.loads(result.stdout)
             if report.get("errors"):
                 notes.append("Semgrep reported incomplete analysis.")
+            scanned = report.get("paths", {}).get("scanned", [])
+            notes.append(f"Semgrep scanned {len(scanned)} files with local rules.")
             for hit in report["results"]:
                 path = originals[Path(hit["path"]).name]
                 level = {"ERROR": "high", "WARNING": "medium"}.get(hit["extra"]["severity"], "low")
+                message = hit["extra"].get("message", "")
                 findings.append(dict(path=path, line=int(hit["start"]["line"]), severity=level,
-                                     category="semgrep", explanation=f"Review rule {hit['check_id']}."))
+                                     category="semgrep", explanation=f"Review rule {hit['check_id']}. {message}".strip()))
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
         notes.append("Semgrep unavailable or incomplete.")
+
+
+def _native_semgrep(executable, root):
+    binary = Path(executable)
+    if not binary.is_absolute() or not binary.is_file():
+        raise ValueError("Semgrep requires an absolute executable path")
+    env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT")
+           if key in os.environ}
+    env.update(HOME=str(root), USERPROFILE=str(root), APPDATA=str(root), LOCALAPPDATA=str(root),
+               PATH=os.pathsep.join([str(binary.parent), os.defpath]), TEMP=str(root), TMP=str(root),
+               PYTHONUTF8="1", SEMGREP_SEND_METRICS="off", SEMGREP_ENABLE_VERSION_CHECK="0")
+    return subprocess.run([str(binary), "scan", "--json", "--metrics=off", "--disable-version-check",
+                           "--no-git-ignore", "--jobs=1", "--timeout=5", "--max-memory=512",
+                           "--config=rules.yml", "src"], cwd=root, env=env, stdin=subprocess.DEVNULL,
+                          timeout=60, capture_output=True, check=True)
+
+
+def _docker_semgrep(command, name):
+    try:
+        return subprocess.run(command, timeout=60, capture_output=True, check=True)
+    except subprocess.TimeoutExpired:
+        subprocess.run(["docker", "rm", "-f", name], timeout=10, capture_output=True)
+        raise
 
 
 def scan(sources: dict[str, str]) -> tuple[list[dict], list[str], dict]:
     findings = []
     notes = ["Dependency checks cover exact requirements*.txt and package.json pins only.",
              "Complexity counts branch keywords. Duplicate checks compare eight consecutive lines."]
-    advisories = _advisories(notes)
+    lookup = _advisories(notes)
     metrics = dict(dependency_count=0, complexity=0, duplicate_blocks=0, secret_count=0)
     blocks = set()
     for path, source in sources.items():
@@ -138,9 +173,13 @@ def scan(sources: dict[str, str]) -> tuple[list[dict], list[str], dict]:
         try:
             for ecosystem, package, version, line in _pins(path, source):
                 metrics["dependency_count"] += 1
-                advisory = advisories.get(_key(ecosystem, package, version))
-                if advisory:
-                    add(line, "high", "dependency", f"Exact dependency pin matches {advisory}.")
+                if lookup:
+                    matches = lookup(ecosystem, package, version)
+                    if matches:
+                        add(line, "high", "dependency",
+                            f"{package} {version} matches offline advisories: {', '.join(matches)}.")
+        except sqlite3.Error:
+            notes.append("Offline advisory lookup failed.")
         except (ValueError, TypeError, AttributeError, RecursionError):
             notes.append("Could not parse a dependency manifest.")
         if Path(path).suffix.lower() in {".md", ".txt", ".json", ".yaml", ".yml", ".lock"}:

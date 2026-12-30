@@ -8,7 +8,7 @@ import scanners
 
 @pytest.fixture(autouse=True)
 def clean_config(monkeypatch):
-    for name in ("ADVISORIES", "SEMGREP_IMAGE", "SEMGREP_RULES"):
+    for name in ("ADVISORIES", "SEMGREP_IMAGE", "SEMGREP_RULES", "SEMGREP_BIN"):
         monkeypatch.delenv("REVIEWFORGE_" + name, raising=False)
 
 
@@ -62,3 +62,27 @@ def test_isolated_scan(monkeypatch, tmp_path):
     monkeypatch.setattr(scanners.subprocess, "run", run)
     issues, _, _ = scanners.scan({"lib/demo.py": "print(1)"})
     assert issues[0]["path"] == "lib/demo.py" and issues[0]["severity"] == "medium"
+
+
+def test_native_scanner_environment(monkeypatch, tmp_path):
+    rules = tmp_path / "rules.yml"
+    rules.write_text("rules: []")
+    binary = tmp_path / "semgrep.exe"
+    binary.touch()
+    monkeypatch.setenv("REVIEWFORGE_SEMGREP_RULES", str(rules))
+    monkeypatch.setenv("REVIEWFORGE_SEMGREP_BIN", str(binary))
+    monkeypatch.setenv("GITHUB_PRIVATE_KEY", "fixture")
+    monkeypatch.setenv("GEMINI_API_KEY", "fixture")
+
+    def run(args, **kwargs):
+        assert args[0] == str(binary)
+        assert "--metrics=off" in args and "--disable-version-check" in args
+        assert "GITHUB_PRIVATE_KEY" not in kwargs["env"]
+        assert "GEMINI_API_KEY" not in kwargs["env"]
+        assert (kwargs["cwd"] / "src/file0.py").read_text() == "print(1)"
+        return SimpleNamespace(stdout=b'{"results":[],"paths":{"scanned":["src/file0.py"]}}')
+
+    monkeypatch.setattr(scanners.subprocess, "run", run)
+    issues, notes, _ = scanners.scan({"src/example.py": "print(1)"})
+    assert not issues
+    assert any("Semgrep scanned 1" in note for note in notes)

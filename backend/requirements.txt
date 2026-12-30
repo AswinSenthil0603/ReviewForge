@@ -4,3 +4,5 @@ psycopg[binary]>=3.2,<4
 httpx>=0.28,<1
 PyJWT[crypto]>=2.10,<3
 pytest>=8,<10
+packaging>=24
+semantic-version>=2.10,<3
